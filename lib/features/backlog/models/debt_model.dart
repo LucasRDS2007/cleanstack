@@ -32,10 +32,30 @@ enum DebtStatus {
       values.firstWhere((status) => status.label == label);
 }
 
-/// Filtros da lista. Campo nulo significa "todos".
-typedef DebtFilter = ({DebtStatus? status, String? system, String? assignee});
+/// Campos que podem ser filtrados, na ordem em que aparecem no dialog.
+enum DebtFilterField {
+  status('Status'),
+  assignee('Responsável'),
+  role('Cargo'),
+  system('Sistema'),
+  type('Tipo');
 
-const DebtFilter emptyDebtFilter = (status: null, system: null, assignee: null);
+  const DebtFilterField(this.label);
+
+  final String label;
+
+  /// Opção em que a dívida se encaixa, ou `null` se não houver nenhuma.
+  String? valueOf(DebtModel debt) => switch (this) {
+    status => debt.status.label,
+    assignee => debt.assignee?.name ?? 'Sem responsável',
+    role => debt.assignee?.role,
+    system => debt.system,
+    type => debt.type,
+  };
+}
+
+/// Opção marcada no filtro.
+typedef DebtFilterOption = (DebtFilterField field, String value);
 
 /// Pessoa responsável pela dívida.
 class DebtAssignee {

@@ -37,7 +37,6 @@ class BacklogView extends StatelessWidget {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Centraliza o conteúdo em telas largas.
             final gutter = max(
               16.0,
               (constraints.maxWidth - _maxContentWidth) / 2,
@@ -92,21 +91,16 @@ class BacklogView extends StatelessWidget {
   }
 
   void _openFilters(BuildContext context, BacklogController controller) {
-    var draft = controller.filter;
+    controller.startDraft();
     AppDialog.show(
       context,
       title: 'Filtrar dívidas',
       confirmLabel: 'Aplicar',
       onConfirm: () async {
-        controller.applyFilter(draft);
+        controller.applyDraft();
         return null;
       },
-      child: FilterForm(
-        initial: draft,
-        systems: controller.systems,
-        assignees: controller.assignees,
-        onChanged: (filter) => draft = filter,
-      ),
+      child: FilterForm(controller: controller),
     );
   }
 

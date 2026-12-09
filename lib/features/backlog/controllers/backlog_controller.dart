@@ -17,7 +17,11 @@ class BacklogController extends ChangeNotifier {
 
   List<DebtModel> _debts = const [];
   String _query = '';
-  DebtFilter _filter = emptyDebtFilter;
+  Set<DebtFilterOption> _filter = {};
+
+  /// Seleção em edição no dialog. Só vale para a lista depois de aplicada.
+  Set<DebtFilterOption> _draft = {};
+  String _optionQuery = '';
   bool _isLoading = false;
   String? _errorMessage;
   bool _isDisposed = false;
@@ -28,17 +32,30 @@ class BacklogController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get hasDebts => _debts.isNotEmpty;
   bool get hasQuery => _query.isNotEmpty;
-  DebtFilter get filter => _filter;
+  bool get hasDraft => _draft.isNotEmpty;
 
-  /// Quantos filtros do dialog estão ativos. Não conta a busca nem os chips.
-  int get filterCount =>
-      [_filter.status, _filter.system, _filter.assignee].nonNulls.length;
+  /// Quantas opções do dialog estão ativas. Não conta a busca nem os chips.
+  int get filterCount => _filter.length;
 
-  /// Opções de filtro, tiradas das dívidas carregadas.
-  List<String> get systems =>
-      {for (final debt in _debts) debt.system}.toList()..sort();
-  List<String> get assignees =>
-      {for (final debt in _debts) ?debt.assignee?.name}.toList()..sort();
+  /// Opções do dialog que atendem à busca, tiradas das dívidas carregadas.
+  /// Campos sem opções ficam de fora.
+  Map<DebtFilterField, List<String>> get filterOptions {
+    final groups = <DebtFilterField, List<String>>{};
+    for (final field in DebtFilterField.values) {
+      final values = field == DebtFilterField.status
+          ? [for (final status in DebtStatus.values) status.label]
+          : ({for (final debt in _debts) ?field.valueOf(debt)}.toList()
+              ..sort());
+      final options = values
+          .where((value) => Utils.slug(value).contains(_optionQuery))
+          .toList();
+      if (options.isNotEmpty) groups[field] = options;
+    }
+    return groups;
+  }
+
+  bool isInDraft(DebtFilterField field, String value) =>
+      _draft.contains((field, value));
 
   bool isSelected(DebtPriority priority) =>
       _selectedPriorities.contains(priority);
@@ -104,9 +121,30 @@ class BacklogController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void applyFilter(DebtFilter filter) {
-    if (filter == _filter) return;
-    _filter = filter;
+  /// Prepara o dialog com os filtros que já estão aplicados.
+  void startDraft() {
+    _draft = {..._filter};
+    _optionQuery = '';
+  }
+
+  void toggleDraft(DebtFilterField field, String value) {
+    final option = (field, value);
+    if (!_draft.remove(option)) _draft.add(option);
+    notifyListeners();
+  }
+
+  void clearDraft() {
+    _draft.clear();
+    notifyListeners();
+  }
+
+  void searchFilterOptions(String value) {
+    _optionQuery = Utils.slug(value);
+    notifyListeners();
+  }
+
+  void applyDraft() {
+    _filter = {..._draft};
     notifyListeners();
   }
 
@@ -139,7 +177,7 @@ class BacklogController extends ChangeNotifier {
   void clearFilters() {
     searchController.clear();
     _query = '';
-    _filter = emptyDebtFilter;
+    _filter = {};
     _selectedPriorities.clear();
     notifyListeners();
   }
@@ -151,12 +189,12 @@ class BacklogController extends ChangeNotifier {
       Utils.slug(debt.title).contains(_query) ||
       Utils.slug(debt.description ?? '').contains(_query);
 
-  bool _matchesFilter(DebtModel debt) {
-    final (:status, :system, :assignee) = _filter;
-    return (status == null || debt.status == status) &&
-        (system == null || debt.system == system) &&
-        (assignee == null || debt.assignee?.name == assignee);
-  }
+  /// Basta atender a uma opção de cada campo, mas em todos os campos marcados.
+  bool _matchesFilter(DebtModel debt) => DebtFilterField.values.every(
+    (field) =>
+        !_filter.any((option) => option.$1 == field) ||
+        _filter.contains((field, field.valueOf(debt))),
+  );
 
   Iterable<DebtModel> get _results =>
       _debts.where((debt) => _matchesQuery(debt) && _matchesFilter(debt));

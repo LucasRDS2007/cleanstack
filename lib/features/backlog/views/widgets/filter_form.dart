@@ -1,105 +1,98 @@
-import 'package:cleanstack/features/backlog/models/debt_model.dart';
+import 'package:cleanstack/features/backlog/controllers/backlog_controller.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
 import 'package:cleanstack/shared/widgets/app_chip.dart';
 import 'package:flutter/material.dart';
 
-/// Filtros por status, sistema e responsável, com uma opção por grupo, como no
-/// contrato. Guarda só o rascunho; quem aplica é quem usa o widget.
-class FilterForm extends StatefulWidget {
-  const FilterForm({
-    super.key,
-    required this.initial,
-    required this.systems,
-    required this.assignees,
-    required this.onChanged,
-  });
+/// Filtros da lista, com busca de opções e seleção múltipla em cada grupo.
+class FilterForm extends StatelessWidget {
+  const FilterForm({super.key, required this.controller});
 
-  final DebtFilter initial;
-  final List<String> systems;
-  final List<String> assignees;
-  final ValueChanged<DebtFilter> onChanged;
-
-  @override
-  State<FilterForm> createState() => _FilterFormState();
-}
-
-class _FilterFormState extends State<FilterForm> {
-  late DebtFilter _filter = widget.initial;
-
-  void _update(DebtFilter filter) {
-    setState(() => _filter = filter);
-    widget.onChanged(filter);
-  }
+  final BacklogController controller;
 
   @override
   Widget build(BuildContext context) {
-    final (:status, :system, :assignee) = _filter;
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        _FilterGroup<DebtStatus>(
-          title: 'Status',
-          options: DebtStatus.values,
-          selected: status,
-          labelOf: (value) => value.label,
-          onChanged: (value) =>
-              _update((status: value, system: system, assignee: assignee)),
-        ),
-        _FilterGroup<String>(
-          title: 'Sistema',
-          options: widget.systems,
-          selected: system,
-          labelOf: (value) => value,
-          onChanged: (value) =>
-              _update((status: status, system: value, assignee: assignee)),
-        ),
-        _FilterGroup<String>(
-          title: 'Responsável',
-          options: widget.assignees,
-          selected: assignee,
-          labelOf: (value) => value,
-          onChanged: (value) =>
-              _update((status: status, system: system, assignee: value)),
-        ),
-        TextButton.icon(
-          onPressed: _filter == emptyDebtFilter
-              ? null
-              : () => _update(emptyDebtFilter),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.of(context).secondary,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-          ),
-          icon: const Icon(Icons.close_rounded, size: 18),
-          label: const Text('Limpar seleção'),
-        ),
-      ],
+    // O dialog fica fora do provider da rota, por isso escuta direto.
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final groups = controller.filterOptions;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            TextField(
+              onChanged: controller.searchFilterOptions,
+              style: textTheme.bodyMedium?.copyWith(color: colors.textPrimary),
+              cursorColor: colors.secondary,
+              decoration: InputDecoration(
+                hintText: 'Nome, cargo, sistema...',
+                hintStyle: textTheme.bodyMedium?.copyWith(
+                  color: colors.textSecondary,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: colors.textSecondary,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: colors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: colors.secondary, width: 1.5),
+                ),
+              ),
+            ),
+            if (groups.isEmpty)
+              Text(
+                'Nenhuma opção encontrada.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            for (final MapEntry(key: field, value: options) in groups.entries)
+              _FilterGroup(
+                title: field.label,
+                options: options,
+                isSelected: (value) => controller.isInDraft(field, value),
+                onToggle: (value) => controller.toggleDraft(field, value),
+              ),
+            TextButton.icon(
+              onPressed: controller.hasDraft ? controller.clearDraft : null,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.secondary,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('Limpar seleção'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _FilterGroup<T> extends StatelessWidget {
+class _FilterGroup extends StatelessWidget {
   const _FilterGroup({
     required this.title,
     required this.options,
-    required this.selected,
-    required this.labelOf,
-    required this.onChanged,
+    required this.isSelected,
+    required this.onToggle,
   });
 
   final String title;
-  final List<T> options;
-  final T? selected;
-  final String Function(T value) labelOf;
-
-  /// Recebe `null` quando a opção marcada é tocada de novo.
-  final ValueChanged<T?> onChanged;
+  final List<String> options;
+  final bool Function(String value) isSelected;
+  final ValueChanged<String> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    if (options.isEmpty) return const SizedBox.shrink();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -117,9 +110,9 @@ class _FilterGroup<T> extends StatelessWidget {
           children: [
             for (final option in options)
               AppChip(
-                label: labelOf(option),
-                isSelected: option == selected,
-                onTap: () => onChanged(option == selected ? null : option),
+                label: option,
+                isSelected: isSelected(option),
+                onTap: () => onToggle(option),
               ),
           ],
         ),
