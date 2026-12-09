@@ -1,0 +1,143 @@
+/// Faixas de prioridade, da mais urgente para a menos urgente.
+enum DebtPriority {
+  critical('Crítica', 80, 100),
+  high('Alta', 60, 79),
+  medium('Média', 40, 59),
+  low('Baixa', 20, 39),
+  minimal('Mínima', 0, 19);
+
+  const DebtPriority(this.label, this.minScore, this.maxScore);
+
+  final String label;
+  final int minScore;
+  final int maxScore;
+
+  static DebtPriority fromScore(int score) => values.firstWhere(
+    (priority) => score >= priority.minScore,
+    orElse: () => minimal,
+  );
+}
+
+enum DebtStatus {
+  todo('A fazer'),
+  inProgress('Em andamento'),
+  done('Concluída');
+
+  const DebtStatus(this.label);
+
+  /// Texto exibido no app e trocado com a API.
+  final String label;
+
+  static DebtStatus fromLabel(String label) =>
+      values.firstWhere((status) => status.label == label);
+}
+
+/// Filtros da lista. Campo nulo significa "todos".
+typedef DebtFilter = ({DebtStatus? status, String? system, String? assignee});
+
+const DebtFilter emptyDebtFilter = (status: null, system: null, assignee: null);
+
+/// Pessoa responsável pela dívida.
+class DebtAssignee {
+  const DebtAssignee({required this.name, required this.role});
+
+  factory DebtAssignee.fromJson(Map<String, dynamic> json) =>
+      DebtAssignee(name: json['name'] as String, role: json['role'] as String);
+
+  final String name;
+  final String role;
+}
+
+class DebtModel {
+  const DebtModel({
+    required this.id,
+    required this.title,
+    required this.system,
+    required this.type,
+    required this.status,
+    required this.impact,
+    required this.risk,
+    required this.effort,
+    required this.score,
+    required this.createdAt,
+    required this.updatedAt,
+    this.description,
+    this.component,
+    this.assignee,
+    this.foundIn,
+    this.references = const [],
+  });
+
+  factory DebtModel.fromJson(Map<String, dynamic> json) => DebtModel(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    description: json['description'] as String?,
+    system: json['system'] as String,
+    component: json['component'] as String?,
+    type: json['type'] as String,
+    assignee: switch (json['assignee']) {
+      final Map<String, dynamic> assignee => DebtAssignee.fromJson(assignee),
+      _ => null,
+    },
+    status: DebtStatus.fromLabel(json['status'] as String),
+    foundIn: json['foundIn'] as String?,
+    references: (json['references'] as List).cast<String>(),
+    impact: json['impact'] as int,
+    risk: json['risk'] as int,
+    effort: json['effort'] as int,
+    score: json['score'] as int,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+    updatedAt: DateTime.parse(json['updatedAt'] as String),
+  );
+
+  final String id;
+  final String title;
+  final String? description;
+  final String system;
+  final String? component;
+  final String type;
+  final DebtAssignee? assignee;
+  final DebtStatus status;
+
+  /// Origem da dívida. Não é obrigatória no POST, por isso pode vir nula.
+  final String? foundIn;
+
+  /// Links de apoio. Lista vazia quando não houver nenhum.
+  final List<String> references;
+  final int impact;
+  final int risk;
+  final int effort;
+
+  /// Pontuação de 0 a 100, calculada pelo app ao salvar.
+  final int score;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  DebtModel copyWith({DebtStatus? status, DateTime? updatedAt}) => DebtModel(
+    id: id,
+    title: title,
+    description: description,
+    system: system,
+    component: component,
+    type: type,
+    assignee: assignee,
+    status: status ?? this.status,
+    foundIn: foundIn,
+    references: references,
+    impact: impact,
+    risk: risk,
+    effort: effort,
+    score: score,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+
+  DebtPriority get priority => DebtPriority.fromScore(score);
+
+  /// Endereço de uma referência, ou `null` se ela não for um link http(s).
+  static Uri? linkFrom(String reference) {
+    final uri = Uri.tryParse(reference.trim());
+    if (uri == null || uri.host.isEmpty) return null;
+    return uri.isScheme('https') || uri.isScheme('http') ? uri : null;
+  }
+}
