@@ -39,6 +39,13 @@ class BacklogController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get hasDebts => _debts.isNotEmpty;
+
+  /// Todas as dívidas carregadas, sem busca nem filtros. Uma lista nova a
+  /// cada mudança, então dá para comparar com `identical`.
+  List<DebtModel> get debts => _debts;
+
+  /// Carregou sem erro. O Painel só abre a partir daí.
+  bool get isReady => !_isLoading && _errorMessage == null;
   bool get hasQuery => _query.isNotEmpty;
   bool get hasDraft => _draft.isNotEmpty;
 
@@ -255,7 +262,12 @@ class BacklogController extends ChangeNotifier {
   // Simula o PATCH /debts/{id}/status.
   Future<DebtModel> _patchStatus(DebtModel debt, DebtStatus status) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    return debt.copyWith(status: status, updatedAt: DateTime.now().toUtc());
+    final now = DateTime.now().toUtc();
+    return debt.copyWith(
+      status: status,
+      updatedAt: now,
+      resolvedAt: () => debt.resolvedAtAfter(status, now),
+    );
   }
 
   @override

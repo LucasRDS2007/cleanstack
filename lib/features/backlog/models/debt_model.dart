@@ -105,6 +105,7 @@ class DebtModel {
     required this.score,
     required this.createdAt,
     required this.updatedAt,
+    this.resolvedAt,
     this.description,
     this.component,
     this.assignee,
@@ -132,6 +133,10 @@ class DebtModel {
     score: json['score'] as int,
     createdAt: DateTime.parse(json['createdAt'] as String),
     updatedAt: DateTime.parse(json['updatedAt'] as String),
+    resolvedAt: switch (json['resolvedAt']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
   );
 
   final String id;
@@ -157,7 +162,15 @@ class DebtModel {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  DebtModel copyWith({DebtStatus? status, DateTime? updatedAt}) => DebtModel(
+  /// Quando a dívida foi concluída. Definido pelo backend: preenchido ao
+  /// entrar em Concluída e `null` fora dela. Não vai no body do POST e do PUT.
+  final DateTime? resolvedAt;
+
+  DebtModel copyWith({
+    DebtStatus? status,
+    DateTime? updatedAt,
+    DateTime? Function()? resolvedAt,
+  }) => DebtModel(
     id: id,
     title: title,
     description: description,
@@ -174,9 +187,20 @@ class DebtModel {
     score: score,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    resolvedAt: resolvedAt == null ? this.resolvedAt : resolvedAt(),
   );
 
   DebtPriority get priority => DebtPriority.fromScore(score);
+
+  bool get isOpen => status != DebtStatus.done;
+
+  /// O `resolvedAt` depois de ir para [next], seguindo a regra do backend:
+  /// ao entrar em Concluída vira [now], ao sair volta a `null`, e quem já
+  /// estava concluída mantém a data. Usado pelos mocks.
+  DateTime? resolvedAtAfter(DebtStatus next, DateTime now) {
+    if (next != DebtStatus.done) return null;
+    return status == DebtStatus.done ? resolvedAt : now;
+  }
 
   /// Score de 0 a 100 a partir das notas de 1 a 5. Impacto e risco altos
   /// aumentam a prioridade, e esforço baixo também.

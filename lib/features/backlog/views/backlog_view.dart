@@ -11,17 +11,14 @@ import 'package:cleanstack/features/backlog/views/widgets/priority_group_header.
 import 'package:cleanstack/features/backlog/views/widgets/status_picker.dart';
 import 'package:cleanstack/features/register/views/register_view.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
-import 'package:cleanstack/shared/widgets/app_bottom_bar.dart';
 import 'package:cleanstack/shared/widgets/app_dialog.dart';
-import 'package:cleanstack/shared/widgets/app_top_bar.dart';
 import 'package:cleanstack/shared/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Aba Lista. A barra superior, a inferior e o Scaffold ficam no `HomeView`.
 class BacklogView extends StatelessWidget {
   const BacklogView({super.key});
-
-  static String route = '/backlog';
 
   static const double _maxContentWidth = 720;
 
@@ -30,66 +27,58 @@ class BacklogView extends StatelessWidget {
     final controller = context.watch<BacklogController>();
     final colors = AppColors.of(context);
 
-    return Scaffold(
-      appBar: const AppTopBar(),
-      bottomNavigationBar: AppBottomBar(
-        current: AppSection.backlog,
-        onAddTap: () => _openForm(context, controller),
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final gutter = max(
-              16.0,
-              (constraints.maxWidth - _maxContentWidth) / 2,
-            );
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gutter = max(
+            16.0,
+            (constraints.maxWidth - _maxContentWidth) / 2,
+          );
 
-            return RefreshIndicator(
-              onRefresh: controller.load,
-              color: colors.secondary,
-              backgroundColor: colors.surface,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 4),
-                    sliver: SliverToBoxAdapter(
-                      child: BacklogHeader(
-                        searchController: controller.searchController,
-                        hasQuery: controller.hasQuery,
-                        filterCount: controller.filterCount,
-                        onSearch: controller.search,
-                        onClearSearch: controller.clearSearch,
-                        onFilterTap: controller.hasDebts
-                            ? () => _openFilters(context, controller)
-                            : null,
-                      ),
+          return RefreshIndicator(
+            onRefresh: controller.load,
+            color: colors.secondary,
+            backgroundColor: colors.surface,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 4),
+                  sliver: SliverToBoxAdapter(
+                    child: BacklogHeader(
+                      searchController: controller.searchController,
+                      hasQuery: controller.hasQuery,
+                      filterCount: controller.filterCount,
+                      onSearch: controller.search,
+                      onClearSearch: controller.clearSearch,
+                      onFilterTap: controller.hasDebts
+                          ? () => _openFilters(context, controller)
+                          : null,
                     ),
                   ),
-                  PinnedHeaderSliver(
-                    child: ColoredBox(
-                      color: colors.background,
-                      child: PriorityChips(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: gutter,
-                          vertical: 8,
-                        ),
-                        countOf: controller.countOf,
-                        isSelected: controller.isSelected,
-                        onToggle: controller.toggleGroup,
+                ),
+                PinnedHeaderSliver(
+                  child: ColoredBox(
+                    color: colors.background,
+                    child: PriorityChips(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: gutter,
+                        vertical: 8,
                       ),
+                      countOf: controller.countOf,
+                      isSelected: controller.isSelected,
+                      onToggle: controller.toggleGroup,
                     ),
                   ),
-                  ..._buildContent(context, controller, gutter),
-                ],
-              ),
-            );
-          },
-        ),
+                ),
+                ..._buildContent(context, controller, gutter),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -109,7 +98,8 @@ class BacklogView extends StatelessWidget {
   }
 
   /// Abre o formulário: vazio para cadastrar, ou com [debt] para editar.
-  Future<void> _openForm(
+  /// Também é usado pelo botão + da barra inferior.
+  static Future<void> openForm(
     BuildContext context,
     BacklogController controller, [
     DebtModel? debt,
@@ -271,7 +261,7 @@ class BacklogView extends StatelessWidget {
                 onToggle: () => controller.toggleExpanded(debt.id),
                 onOpenLink: (link) => _openLink(context, controller, link),
                 onChangeStatus: () => _changeStatus(context, controller, debt),
-                onEdit: () => _openForm(context, controller, debt),
+                onEdit: () => openForm(context, controller, debt),
               );
             },
           ),

@@ -7,6 +7,7 @@ abstract final class DebtOptions {
     'API de Pagamentos',
     'Checkout',
     'Portal do Cliente',
+    'Relatórios',
   ];
 
   static const List<String> types = [

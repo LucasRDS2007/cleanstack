@@ -355,17 +355,22 @@ class RegisterController extends ChangeNotifier {
       'id': 'd_${now.microsecondsSinceEpoch}',
       'createdAt': now.toIso8601String(),
       'updatedAt': now.toIso8601String(),
+      if (body['status'] == DebtStatus.done.label)
+        'resolvedAt': now.toIso8601String(),
     });
   }
 
   // Simula o PUT /debts/{id}.
   Future<DebtModel> _putDebt(DebtModel debt, Map<String, dynamic> body) async {
     await Future<void>.delayed(_saveDelay);
+    final now = DateTime.now().toUtc();
+    final status = DebtStatus.fromLabel(body['status'] as String);
     return DebtModel.fromJson({
       ...body,
       'id': debt.id,
       'createdAt': debt.createdAt.toIso8601String(),
-      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      'updatedAt': now.toIso8601String(),
+      'resolvedAt': debt.resolvedAtAfter(status, now)?.toIso8601String(),
     });
   }
 
