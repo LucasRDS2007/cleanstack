@@ -12,7 +12,15 @@ class BacklogController extends ChangeNotifier {
 
   final TextEditingController searchController = TextEditingController();
 
-  final Set<DebtPriority> _selectedPriorities = {};
+  /// Chips marcados. Vazio mostra todas as faixas, menos as concluídas.
+  final Set<DebtGroup> _selectedGroups = {};
+
+  /// "Concluída" no dialog e o chip Concluídas são o mesmo estado: ele não
+  /// fica em [_filter], e sim em [_selectedGroups].
+  static final DebtFilterOption _doneOption = (
+    DebtFilterField.status,
+    DebtStatus.done.label,
+  );
   final Set<String> _expandedIds = {};
 
   List<DebtModel> _debts = const [];
@@ -34,8 +42,18 @@ class BacklogController extends ChangeNotifier {
   bool get hasQuery => _query.isNotEmpty;
   bool get hasDraft => _draft.isNotEmpty;
 
-  /// Quantas opções do dialog estão ativas. Não conta a busca nem os chips.
-  int get filterCount => _filter.length;
+  /// Se há busca, filtro ou chip marcado restringindo a lista.
+  bool get hasActiveFilters =>
+      _query.isNotEmpty || _filter.isNotEmpty || _selectedGroups.isNotEmpty;
+
+  bool get _showsDone => isSelected(DebtGroup.done);
+
+  bool get _hasStatusFilter =>
+      _filter.any((option) => option.$1 == DebtFilterField.status);
+
+  /// Quantas opções do dialog estão ativas, incluindo "Concluída". Não conta
+  /// a busca nem os chips de prioridade.
+  int get filterCount => _filter.length + (_showsDone ? 1 : 0);
 
   /// Opções do dialog que atendem à busca, tiradas das dívidas carregadas.
   /// Campos sem opções ficam de fora.
@@ -57,28 +75,37 @@ class BacklogController extends ChangeNotifier {
   bool isInDraft(DebtFilterField field, String value) =>
       _draft.contains((field, value));
 
-  bool isSelected(DebtPriority priority) =>
-      _selectedPriorities.contains(priority);
+  bool isSelected(DebtGroup group) => _selectedGroups.contains(group);
 
   bool isExpanded(String id) => _expandedIds.contains(id);
 
-  /// Total da faixa no chip. Considera a busca e os filtros, mas não os
+  /// Total do grupo no chip. Considera a busca e os filtros, mas não os
   /// chips marcados. É `null` enquanto não há dados carregados.
-  int? countOf(DebtPriority priority) => hasDebts
-      ? _results.where((debt) => debt.priority == priority).length
+  int? countOf(DebtGroup group) => hasDebts
+      ? _results.where((debt) => DebtGroup.of(debt) == group).length
       : null;
 
-  /// Dívidas visíveis por faixa, da mais urgente para a menos urgente.
-  /// Faixas sem itens ficam de fora.
-  Map<DebtPriority, List<DebtModel>> get groups {
+  /// Dívidas visíveis por grupo, com as concluídas primeiro. Grupos sem itens
+  /// ficam de fora.
+  Map<DebtGroup, List<DebtModel>> get groups {
     final results = _results.toList();
-    final groups = <DebtPriority, List<DebtModel>>{};
-    for (final priority in DebtPriority.values) {
-      if (_selectedPriorities.isNotEmpty && !isSelected(priority)) continue;
-      final debts = results.where((d) => d.priority == priority).toList();
-      if (debts.isNotEmpty) groups[priority] = debts;
+    final groups = <DebtGroup, List<DebtModel>>{};
+    for (final group in DebtGroup.values) {
+      if (!_isVisible(group)) continue;
+      final debts = results.where((d) => DebtGroup.of(d) == group).toList();
+      if (debts.isNotEmpty) groups[group] = debts;
     }
     return groups;
+  }
+
+  /// Concluídas só aparecem com o chip (ou o status no dialog). As faixas
+  /// seguem os chips marcados; sem nenhum, aparecem todas, a não ser que só
+  /// as concluídas tenham sido pedidas.
+  bool _isVisible(DebtGroup group) {
+    if (group == DebtGroup.done) return _showsDone;
+    final priorities = _selectedGroups.difference({DebtGroup.done});
+    if (priorities.isNotEmpty) return priorities.contains(group);
+    return !_showsDone || _hasStatusFilter;
   }
 
   Future<void> load() async {
@@ -109,10 +136,8 @@ class BacklogController extends ChangeNotifier {
     search('');
   }
 
-  void togglePriority(DebtPriority priority) {
-    if (!_selectedPriorities.remove(priority)) {
-      _selectedPriorities.add(priority);
-    }
+  void toggleGroup(DebtGroup group) {
+    if (!_selectedGroups.remove(group)) _selectedGroups.add(group);
     notifyListeners();
   }
 
@@ -121,9 +146,9 @@ class BacklogController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Prepara o dialog com os filtros que já estão aplicados.
+  /// Prepara o dialog com os filtros aplicados e o estado do chip Concluídas.
   void startDraft() {
-    _draft = {..._filter};
+    _draft = {..._filter, if (_showsDone) _doneOption};
     _optionQuery = '';
   }
 
@@ -143,8 +168,14 @@ class BacklogController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Aplica o dialog. "Concluída" liga ou desliga o chip Concluídas.
   void applyDraft() {
-    _filter = {..._draft};
+    _filter = {..._draft}..remove(_doneOption);
+    if (_draft.contains(_doneOption)) {
+      _selectedGroups.add(DebtGroup.done);
+    } else {
+      _selectedGroups.remove(DebtGroup.done);
+    }
     notifyListeners();
   }
 
@@ -164,6 +195,19 @@ class BacklogController extends ChangeNotifier {
     return null;
   }
 
+  /// Coloca na lista a dívida salva no formulário, nova ou editada, na
+  /// posição do score dela. Empates mantêm a ordem atual.
+  void upsert(DebtModel debt) {
+    final debts = [
+      for (final item in _debts)
+        if (item.id != debt.id) item,
+    ];
+    final index = debts.indexWhere((item) => item.score < debt.score);
+    debts.insert(index == -1 ? debts.length : index, debt);
+    _debts = debts;
+    notifyListeners();
+  }
+
   /// Abre o link fora do app. Retorna `false` se não for possível.
   Future<bool> openLink(Uri link) async {
     try {
@@ -173,12 +217,12 @@ class BacklogController extends ChangeNotifier {
     }
   }
 
-  /// Limpa a busca, os filtros e as prioridades marcadas.
+  /// Limpa a busca, os filtros e os chips marcados.
   void clearFilters() {
     searchController.clear();
     _query = '';
     _filter = {};
-    _selectedPriorities.clear();
+    _selectedGroups.clear();
     notifyListeners();
   }
 
@@ -190,8 +234,10 @@ class BacklogController extends ChangeNotifier {
       Utils.slug(debt.description ?? '').contains(_query);
 
   /// Basta atender a uma opção de cada campo, mas em todos os campos marcados.
+  /// O status não vale para as concluídas: quem as mostra é o chip.
   bool _matchesFilter(DebtModel debt) => DebtFilterField.values.every(
     (field) =>
+        (field == DebtFilterField.status && debt.status == DebtStatus.done) ||
         !_filter.any((option) => option.$1 == field) ||
         _filter.contains((field, field.valueOf(debt))),
   );

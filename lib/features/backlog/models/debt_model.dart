@@ -32,6 +32,28 @@ enum DebtStatus {
       values.firstWhere((status) => status.label == label);
 }
 
+/// Grupos da lista: concluídas primeiro, depois as faixas de prioridade.
+/// Uma dívida concluída sai da faixa dela e entra em [done].
+enum DebtGroup {
+  done(null),
+  critical(DebtPriority.critical),
+  high(DebtPriority.high),
+  medium(DebtPriority.medium),
+  low(DebtPriority.low),
+  minimal(DebtPriority.minimal);
+
+  const DebtGroup(this.priority);
+
+  /// Faixa do grupo, ou `null` em [done].
+  final DebtPriority? priority;
+
+  String get label => priority?.label ?? 'Concluídas';
+
+  static DebtGroup of(DebtModel debt) => debt.status == DebtStatus.done
+      ? done
+      : values.firstWhere((group) => group.priority == debt.priority);
+}
+
 /// Campos que podem ser filtrados, na ordem em que aparecem no dialog.
 enum DebtFilterField {
   status('Status'),
@@ -66,6 +88,8 @@ class DebtAssignee {
 
   final String name;
   final String role;
+
+  Map<String, dynamic> toJson() => {'name': name, 'role': role};
 }
 
 class DebtModel {
@@ -153,6 +177,14 @@ class DebtModel {
   );
 
   DebtPriority get priority => DebtPriority.fromScore(score);
+
+  /// Score de 0 a 100 a partir das notas de 1 a 5. Impacto e risco altos
+  /// aumentam a prioridade, e esforço baixo também.
+  static int scoreOf({
+    required int impact,
+    required int risk,
+    required int effort,
+  }) => ((impact + risk) * 2 + (6 - effort) - 5) * 5;
 
   /// Endereço de uma referência, ou `null` se ela não for um link http(s).
   static Uri? linkFrom(String reference) {

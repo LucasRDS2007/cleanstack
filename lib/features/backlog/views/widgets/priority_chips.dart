@@ -1,9 +1,10 @@
 import 'package:cleanstack/features/backlog/models/debt_model.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
+import 'package:cleanstack/features/backlog/views/widgets/debt_colors.dart';
 import 'package:cleanstack/shared/widgets/app_chip.dart';
 import 'package:flutter/material.dart';
 
-/// Linha rolável de prioridades, com seleção múltipla.
+/// Linha rolável de grupos (Concluídas e faixas), com seleção múltipla.
 class PriorityChips extends StatelessWidget {
   const PriorityChips({
     super.key,
@@ -15,10 +16,10 @@ class PriorityChips extends StatelessWidget {
 
   final EdgeInsets padding;
 
-  /// Total de cada faixa, ou `null` enquanto ainda não há dados.
-  final int? Function(DebtPriority priority) countOf;
-  final bool Function(DebtPriority priority) isSelected;
-  final ValueChanged<DebtPriority> onToggle;
+  /// Total de cada grupo, ou `null` enquanto ainda não há dados.
+  final int? Function(DebtGroup group) countOf;
+  final bool Function(DebtGroup group) isSelected;
+  final ValueChanged<DebtGroup> onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -28,12 +29,12 @@ class PriorityChips extends StatelessWidget {
       child: Row(
         spacing: 8,
         children: [
-          for (final priority in DebtPriority.values)
+          for (final group in DebtGroup.values)
             AppChip(
-              label: [priority.label, ?countOf(priority)].join(' '),
-              dotColor: AppColors.of(context).priorityColor(priority.minScore),
-              isSelected: isSelected(priority),
-              onTap: () => onToggle(priority),
+              label: [group.label, ?countOf(group)].join(' '),
+              dotColor: AppColors.of(context).groupColor(group),
+              isSelected: isSelected(group),
+              onTap: () => onToggle(group),
             ),
         ],
       ),

@@ -9,6 +9,7 @@ import 'package:cleanstack/features/backlog/views/widgets/filter_form.dart';
 import 'package:cleanstack/features/backlog/views/widgets/priority_chips.dart';
 import 'package:cleanstack/features/backlog/views/widgets/priority_group_header.dart';
 import 'package:cleanstack/features/backlog/views/widgets/status_picker.dart';
+import 'package:cleanstack/features/register/views/register_view.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
 import 'package:cleanstack/shared/widgets/app_bottom_bar.dart';
 import 'package:cleanstack/shared/widgets/app_dialog.dart';
@@ -31,7 +32,10 @@ class BacklogView extends StatelessWidget {
 
     return Scaffold(
       appBar: const AppTopBar(),
-      bottomNavigationBar: const AppBottomBar(current: AppSection.backlog),
+      bottomNavigationBar: AppBottomBar(
+        current: AppSection.backlog,
+        onAddTap: () => _openForm(context, controller),
+      ),
       body: SafeArea(
         top: false,
         bottom: false,
@@ -76,7 +80,7 @@ class BacklogView extends StatelessWidget {
                         ),
                         countOf: controller.countOf,
                         isSelected: controller.isSelected,
-                        onToggle: controller.togglePriority,
+                        onToggle: controller.toggleGroup,
                       ),
                     ),
                   ),
@@ -102,6 +106,30 @@ class BacklogView extends StatelessWidget {
       },
       child: FilterForm(controller: controller),
     );
+  }
+
+  /// Abre o formulário: vazio para cadastrar, ou com [debt] para editar.
+  Future<void> _openForm(
+    BuildContext context,
+    BacklogController controller, [
+    DebtModel? debt,
+  ]) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await Navigator.of(
+      context,
+    ).pushNamed<Object?>(RegisterView.route, arguments: debt);
+    if (saved is! DebtModel) return;
+
+    controller.upsert(saved);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            debt == null ? 'Dívida cadastrada.' : 'Alterações salvas.',
+          ),
+        ),
+      );
   }
 
   Future<void> _changeStatus(
@@ -188,6 +216,22 @@ class BacklogView extends StatelessWidget {
     }
 
     final groups = controller.groups;
+    if (groups.isEmpty && !controller.hasActiveFilters) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyState(
+            icon: Icons.task_alt_rounded,
+            title: 'Tudo concluído',
+            message:
+                'Não há dívidas em aberto. As concluídas ficam no chip '
+                'Concluídas.',
+            actionLabel: 'Ver concluídas',
+            onAction: () => controller.toggleGroup(DebtGroup.done),
+          ),
+        ),
+      ];
+    }
     if (groups.isEmpty) {
       return [
         SliverFillRemaining(
@@ -204,16 +248,16 @@ class BacklogView extends StatelessWidget {
     }
 
     return [
-      for (final MapEntry(key: priority, value: debts) in groups.entries) ...[
+      for (final MapEntry(key: group, value: debts) in groups.entries) ...[
         SliverPadding(
-          key: ValueKey('header-${priority.name}'),
+          key: ValueKey('header-${group.name}'),
           padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 8),
           sliver: SliverToBoxAdapter(
-            child: PriorityGroupHeader(priority: priority, count: debts.length),
+            child: PriorityGroupHeader(group: group, count: debts.length),
           ),
         ),
         SliverPadding(
-          key: ValueKey('list-${priority.name}'),
+          key: ValueKey('list-${group.name}'),
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
           sliver: SliverList.separated(
             itemCount: debts.length,
@@ -227,6 +271,7 @@ class BacklogView extends StatelessWidget {
                 onToggle: () => controller.toggleExpanded(debt.id),
                 onOpenLink: (link) => _openLink(context, controller, link),
                 onChangeStatus: () => _changeStatus(context, controller, debt),
+                onEdit: () => _openForm(context, controller, debt),
               );
             },
           ),

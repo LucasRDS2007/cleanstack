@@ -34,6 +34,12 @@ class AppTheme {
       borderRadius: BorderRadius.circular(10),
     );
 
+    OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -63,6 +69,21 @@ class AppTheme {
           minimumSize: buttonMinimumSize,
           shape: buttonShape,
         ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: c.surface,
+        hintStyle: TextStyle(color: c.textSecondary),
+        errorStyle: TextStyle(color: c.error, fontWeight: FontWeight.w600),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        enabledBorder: inputBorder(c.border),
+        focusedBorder: inputBorder(c.secondary, 1.5),
+        errorBorder: inputBorder(c.error),
+        focusedErrorBorder: inputBorder(c.error, 1.5),
+        disabledBorder: inputBorder(c.border),
       ),
       appBarTheme: AppBarThemeData(
         backgroundColor: c.appBar,

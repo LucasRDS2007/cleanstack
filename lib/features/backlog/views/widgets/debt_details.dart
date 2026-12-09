@@ -11,11 +11,13 @@ class DebtDetails extends StatelessWidget {
     required this.debt,
     required this.onOpenLink,
     required this.onChangeStatus,
+    required this.onEdit,
   });
 
   final DebtModel debt;
   final ValueChanged<Uri> onOpenLink;
   final VoidCallback onChangeStatus;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +75,7 @@ class DebtDetails extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 14),
-              _Actions(onChangeStatus: onChangeStatus),
+              _Actions(onChangeStatus: onChangeStatus, onEdit: onEdit),
             ],
           ),
         ),
@@ -177,9 +179,10 @@ class _Info extends StatelessWidget {
 }
 
 class _Actions extends StatelessWidget {
-  const _Actions({required this.onChangeStatus});
+  const _Actions({required this.onChangeStatus, required this.onEdit});
 
   final VoidCallback onChangeStatus;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -188,8 +191,7 @@ class _Actions extends StatelessWidget {
       children: [
         Expanded(
           child: FilledButton(
-            // TODO: abrir o formulário preenchido (PUT /debts/{id}).
-            onPressed: () {},
+            onPressed: onEdit,
             child: const Text('Editar', textAlign: TextAlign.center),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:cleanstack/features/backlog/models/debt_model.dart';
+import 'package:cleanstack/features/backlog/views/widgets/debt_colors.dart';
 import 'package:cleanstack/features/backlog/views/widgets/debt_details.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class DebtCard extends StatelessWidget {
     required this.onToggle,
     required this.onOpenLink,
     required this.onChangeStatus,
+    required this.onEdit,
   });
 
   final DebtModel debt;
@@ -20,6 +22,7 @@ class DebtCard extends StatelessWidget {
   final VoidCallback onToggle;
   final ValueChanged<Uri> onOpenLink;
   final VoidCallback onChangeStatus;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class DebtCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ColoredBox(
-            color: colors.priorityColor(debt.score),
+            color: colors.debtColor(debt),
             child: const SizedBox(height: 4),
           ),
           Semantics(
@@ -74,6 +77,7 @@ class DebtCard extends StatelessWidget {
               debt: debt,
               onOpenLink: onOpenLink,
               onChangeStatus: onChangeStatus,
+              onEdit: onEdit,
             ),
           ),
         ],
@@ -108,7 +112,7 @@ class _Summary extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: colors.priorityColor(debt.score),
+              color: colors.debtColor(debt),
               borderRadius: BorderRadius.circular(10),
             ),
             child: FittedBox(
@@ -117,7 +121,9 @@ class _Summary extends StatelessWidget {
                 '${debt.score}',
                 semanticsLabel: 'Pontuação ${debt.score}',
                 style: textTheme.titleMedium?.copyWith(
-                  color: colors.onPriorityColor(debt.score),
+                  color: colors.onDebtColor(debt),
+                  // 18px em negrito conta como texto grande para o contraste.
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0,
                 ),

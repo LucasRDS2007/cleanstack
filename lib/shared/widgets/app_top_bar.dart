@@ -3,15 +3,53 @@ import 'package:cleanstack/shared/theme/theme_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Barra superior com a marca e o menu do app.
+/// Barra superior do app. Sem [title], mostra a marca e o menu. Com ele,
+/// é a barra de uma tela interna: voltar, título e o ícone da marca.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
-  const AppTopBar({super.key});
+  const AppTopBar({super.key, this.title});
+
+  final String? title;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
+    final title = this.title;
+    if (title != null) {
+      return AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          tooltip: 'Voltar',
+          // maybePop respeita o PopScope da tela.
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        ),
+        title: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.of(context).onAppBar,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        actions: [
+          ExcludeSemantics(
+            child: Image.asset(
+              'assets/images/figure.png',
+              width: 40,
+              height: 40,
+              cacheWidth: 160,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      );
+    }
+
     return AppBar(
       automaticallyImplyLeading: false,
       centerTitle: false,

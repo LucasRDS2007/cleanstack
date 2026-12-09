@@ -35,6 +35,8 @@ class AppColors {
     required this.onPriorityLow,
     required this.priorityMinimal,
     required this.onPriorityMinimal,
+    required this.done,
+    required this.onDone,
   });
 
   /// Cor principal (botões, destaques, item ativo).
@@ -70,7 +72,8 @@ class AppColors {
   final Color warning;
   final Color error;
 
-  // Níveis de prioridade (pontuação 0–100). Iguais nos dois modos.
+  // Níveis de prioridade (pontuação 0–100). Iguais nos dois modos. O texto
+  // é sempre escuro: é o que tem mais contraste com todas as faixas.
   final Color priorityCritical; // 80–100
   final Color onPriorityCritical;
   final Color priorityHigh; // 60–79
@@ -81,6 +84,11 @@ class AppColors {
   final Color onPriorityLow;
   final Color priorityMinimal; // 0–19 (mesmo turquesa da marca)
   final Color onPriorityMinimal;
+
+  /// Itens concluídos: cinza neutro, igual nos dois modos. Claro o bastante
+  /// para o texto escuro e para se destacar do fundo claro.
+  final Color done;
+  final Color onDone;
 
   /// Retorna a paleta certa conforme o tema ativo (light ou dark).
   static AppColors of(BuildContext context) {
@@ -123,7 +131,7 @@ class AppColors {
     warning: Color(0xFFB45309),
     error: Color(0xFFD32F2F),
     priorityCritical: Color(0xFFE51622),
-    onPriorityCritical: Color(0xFFFFFFFF),
+    onPriorityCritical: Color(0xFF111111),
     priorityHigh: Color(0xFFF97316),
     onPriorityHigh: Color(0xFF111111),
     priorityMedium: Color(0xFFEAB308),
@@ -132,6 +140,8 @@ class AppColors {
     onPriorityLow: Color(0xFF111111),
     priorityMinimal: Color(0xFF01D0C1),
     onPriorityMinimal: Color(0xFF111111),
+    done: Color(0xFF8A8A93),
+    onDone: Color(0xFF111111),
   );
 
   // --- Paleta DARK ---
@@ -152,7 +162,7 @@ class AppColors {
     warning: Color(0xFFFACC15),
     error: Color(0xFFFF5A60),
     priorityCritical: Color(0xFFE51622),
-    onPriorityCritical: Color(0xFFFFFFFF),
+    onPriorityCritical: Color(0xFF111111),
     priorityHigh: Color(0xFFF97316),
     onPriorityHigh: Color(0xFF111111),
     priorityMedium: Color(0xFFEAB308),
@@ -161,5 +171,7 @@ class AppColors {
     onPriorityLow: Color(0xFF111111),
     priorityMinimal: Color(0xFF01D0C1),
     onPriorityMinimal: Color(0xFF111111),
+    done: Color(0xFF8A8A93),
+    onDone: Color(0xFF111111),
   );
 }
