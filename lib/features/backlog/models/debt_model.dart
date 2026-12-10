@@ -157,7 +157,7 @@ class DebtModel {
   final int risk;
   final int effort;
 
-  /// Pontuação de 0 a 100, calculada pelo app ao salvar.
+  /// Pontuação de 1 a 100, calculada pelo app ao salvar.
   final int score;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -202,13 +202,14 @@ class DebtModel {
     return status == DebtStatus.done ? resolvedAt : now;
   }
 
-  /// Score de 0 a 100 a partir das notas de 1 a 5. Impacto e risco altos
-  /// aumentam a prioridade, e esforço baixo também.
+  /// Score de 1 a 100 a partir das notas de 1 a 5. Impacto e risco altos
+  /// aumentam a prioridade, e esforço baixo também. A fórmula chega a 0 com
+  /// 1/1/5; o piso de 1 deixa claro que toda dívida registrada pesa algo.
   static int scoreOf({
     required int impact,
     required int risk,
     required int effort,
-  }) => ((impact + risk) * 2 + (6 - effort) - 5) * 5;
+  }) => (((impact + risk) * 2 + (6 - effort) - 5) * 5).clamp(1, 100);
 
   /// Endereço de uma referência, ou `null` se ela não for um link http(s).
   static Uri? linkFrom(String reference) {

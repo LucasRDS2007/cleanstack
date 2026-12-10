@@ -34,46 +34,50 @@ class StatCard extends StatelessWidget {
     return Semantics(
       label: '$label: $value, $caption',
       excludeSemantics: true,
-      child: Container(
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: highlighted ? colors.textPrimary : colors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(height: 4, color: accent ?? Colors.transparent),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: textTheme.bodyMedium?.copyWith(color: foreground),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$value',
-                    style: textTheme.headlineMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    caption,
-                    style: textTheme.bodySmall?.copyWith(color: muted),
-                  ),
-                ],
-              ),
+      // DecoratedBox, e não Container: o Container recua o filho pela
+      // largura da borda, e essa linha de 1px aparecia acima da faixa.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: highlighted ? colors.textPrimary : colors.border,
             ),
-          ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(height: 4, color: accent ?? Colors.transparent),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: textTheme.bodyMedium?.copyWith(color: foreground),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$value',
+                      style: textTheme.headlineMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      caption,
+                      style: textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

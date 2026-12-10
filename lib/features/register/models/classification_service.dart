@@ -4,6 +4,7 @@ import 'package:cleanstack/features/register/models/classification_model.dart';
 import 'package:cleanstack/shared/network/http_client.dart';
 import 'package:cleanstack/shared/network/http_client_exception.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Erro da classificação. [reason] é o motivo técnico, só para log: a tela
@@ -17,19 +18,28 @@ class ClassificationException implements Exception {
   String toString() => 'ClassificationException: $reason';
 }
 
-/// Pede ao Gemini as notas de impacto, risco e esforço de uma dívida. Envia
+/// Pede a uma IA as notas de impacto, risco e esforço de uma dívida. Envia
 /// um JSON com os dados da dívida e recebe um JSON com as notas.
+///
+/// Usa a Groq primeiro. Se ela falhar por qualquer motivo, tenta o Gemini.
+/// As chaves vêm do .env, carregado no `Initializer`. O arquivo fica fora do
+/// git, mas vai junto no app: na produção, o ideal é o backend chamar a IA.
 class ClassificationService {
   ClassificationService({HttpClient? httpClient})
     : _httpClient = httpClient ?? HttpClient();
 
-  /// Vem do .env, carregado no `Initializer`. O arquivo fica fora do git, mas
-  /// vai junto no app: na produção, o ideal é o backend chamar o Gemini.
-  static String get _apiKey => dotenv.maybeGet('GEMINI_API_KEY') ?? '';
-  static const String _model = 'gemini-3.1-flash-lite';
-  static const String _url =
+  // Groq (primária): API no formato da OpenAI.
+  static String get _groqKey => dotenv.maybeGet('GROQ_API_KEY') ?? '';
+  static const String _groqModel = 'openai/gpt-oss-20b';
+  static const String _groqUrl =
+      'https://api.groq.com/openai/v1/chat/completions';
+
+  // Gemini (reserva).
+  static String get _geminiKey => dotenv.maybeGet('GEMINI_API_KEY') ?? '';
+  static const String _geminiModel = 'gemini-3.1-flash-lite';
+  static const String _geminiUrl =
       'https://generativelanguage.googleapis.com/v1beta/models/'
-      '$_model:generateContent';
+      '$_geminiModel:generateContent';
 
   static const String _systemInstruction =
       'Você classifica dívidas técnicas de software.\n'
@@ -42,8 +52,28 @@ class ClassificationService {
       '{"impacto": n, "risco": n, "esforco": n, '
       '"justificativa": "uma frase curta"}';
 
-  /// Força a resposta no formato do system instruction.
-  static const Map<String, dynamic> _responseSchema = {
+  static const List<String> _fields = [
+    'impacto',
+    'risco',
+    'esforco',
+    'justificativa',
+  ];
+
+  /// Formato da resposta no padrão JSON Schema (Groq, modo strict).
+  static const Map<String, dynamic> _groqSchema = {
+    'type': 'object',
+    'properties': {
+      'impacto': {'type': 'integer', 'minimum': 1, 'maximum': 5},
+      'risco': {'type': 'integer', 'minimum': 1, 'maximum': 5},
+      'esforco': {'type': 'integer', 'minimum': 1, 'maximum': 5},
+      'justificativa': {'type': 'string'},
+    },
+    'required': _fields,
+    'additionalProperties': false,
+  };
+
+  /// Mesmo formato no padrão do Gemini.
+  static const Map<String, dynamic> _geminiSchema = {
     'type': 'OBJECT',
     'properties': {
       'impacto': {'type': 'INTEGER', 'minimum': 1, 'maximum': 5},
@@ -51,15 +81,17 @@ class ClassificationService {
       'esforco': {'type': 'INTEGER', 'minimum': 1, 'maximum': 5},
       'justificativa': {'type': 'STRING'},
     },
-    'required': ['impacto', 'risco', 'esforco', 'justificativa'],
-    'propertyOrdering': ['impacto', 'risco', 'esforco', 'justificativa'],
+    'required': _fields,
+    'propertyOrdering': _fields,
   };
+
+  static const String _unexpectedFormat = 'Resposta em formato inesperado.';
 
   final HttpClient _httpClient;
 
   /// Classifica a dívida. Título e descrição são obrigatórios; os outros
-  /// campos, se vazios, não são enviados.
-  /// Lança [ClassificationException] com a mensagem para a tela.
+  /// campos, se vazios, não são enviados. Lança [ClassificationException]
+  /// só se as duas IAs falharem.
   Future<ClassificationModel> classify({
     required String title,
     required String description,
@@ -68,11 +100,6 @@ class ClassificationService {
     String? type,
     CancelToken? cancelToken,
   }) async {
-    if (_apiKey.isEmpty) {
-      throw const ClassificationException(
-        'GEMINI_API_KEY não encontrada no .env.',
-      );
-    }
     final titulo = _textOrNull(title);
     final descricao = _textOrNull(description);
     if (titulo == null || descricao == null) {
@@ -81,55 +108,103 @@ class ClassificationService {
       );
     }
 
-    final input = {
+    final input = jsonEncode({
       'titulo': titulo,
       'descricao': descricao,
       'sistema': ?_textOrNull(system),
       'componente': ?_textOrNull(component),
       'tipo': ?_textOrNull(type),
-    };
+    });
 
-    final Map<String, dynamic> response;
+    final ClassificationException groqError;
     try {
-      response = await _httpClient.post(
-        _url,
-        headers: {'x-goog-api-key': _apiKey},
-        cancelToken: cancelToken,
-        data: {
-          'systemInstruction': {
-            'parts': [
-              {'text': _systemInstruction},
-            ],
-          },
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {'text': jsonEncode(input)},
-              ],
-            },
-          ],
-          'generationConfig': {
-            'responseMimeType': 'application/json',
-            'responseSchema': _responseSchema,
-          },
-        },
-      );
-    } on HttpClientException catch (error) {
-      throw ClassificationException(_messageFor(error));
-    } on TypeError {
-      // O HttpClient espera um objeto JSON na resposta.
-      throw const ClassificationException(_unexpectedFormat);
+      return await _classifyWithGroq(input, cancelToken);
+    } on ClassificationException catch (error) {
+      if (cancelToken?.isCancelled ?? false) rethrow;
+      groqError = error;
+      debugPrint('Groq falhou, tentando o Gemini: ${error.reason}');
     }
 
-    return _parse(response);
+    try {
+      return await _classifyWithGemini(input, cancelToken);
+    } on ClassificationException catch (error) {
+      throw ClassificationException(
+        'Groq: ${groqError.reason} | Gemini: ${error.reason}',
+      );
+    }
   }
 
-  static const String _unexpectedFormat =
-      'A IA respondeu num formato inesperado. Tente de novo.';
+  Future<ClassificationModel> _classifyWithGroq(
+    String input,
+    CancelToken? cancelToken,
+  ) async {
+    if (_groqKey.isEmpty) {
+      throw const ClassificationException('GROQ_API_KEY não está no .env.');
+    }
+    final response = await _post(
+      _groqUrl,
+      headers: {'Authorization': 'Bearer $_groqKey'},
+      cancelToken: cancelToken,
+      data: {
+        'model': _groqModel,
+        'messages': [
+          {'role': 'system', 'content': _systemInstruction},
+          {'role': 'user', 'content': input},
+        ],
+        'temperature': 0.2,
+        // O gpt-oss raciocina antes de responder. Pouco basta para 3 notas.
+        'reasoning_effort': 'low',
+        'response_format': {
+          'type': 'json_schema',
+          'json_schema': {
+            'name': 'classificacao',
+            'strict': true,
+            'schema': _groqSchema,
+          },
+        },
+      },
+    );
 
-  /// Tira o JSON de dentro da resposta do Gemini.
-  ClassificationModel _parse(Map<String, dynamic> response) {
+    final text = switch (response) {
+      {'choices': [{'message': {'content': final String content}}, ...]} =>
+        content,
+      _ => '',
+    };
+    return _parseJson(text);
+  }
+
+  Future<ClassificationModel> _classifyWithGemini(
+    String input,
+    CancelToken? cancelToken,
+  ) async {
+    if (_geminiKey.isEmpty) {
+      throw const ClassificationException('GEMINI_API_KEY não está no .env.');
+    }
+    final response = await _post(
+      _geminiUrl,
+      headers: {'x-goog-api-key': _geminiKey},
+      cancelToken: cancelToken,
+      data: {
+        'systemInstruction': {
+          'parts': [
+            {'text': _systemInstruction},
+          ],
+        },
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': input},
+            ],
+          },
+        ],
+        'generationConfig': {
+          'responseMimeType': 'application/json',
+          'responseSchema': _geminiSchema,
+        },
+      },
+    );
+
     final text = switch (response) {
       {
         'candidates': [{'content': {'parts': final List<dynamic> parts}}, ...],
@@ -142,15 +217,39 @@ class ClassificationService {
             .join(),
       _ => '',
     };
+    return _parseJson(text);
+  }
 
+  /// POST que converte qualquer falha de rede em [ClassificationException].
+  Future<Map<String, dynamic>> _post(
+    String url, {
+    required Map<String, dynamic> headers,
+    required Map<String, dynamic> data,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await _httpClient.post(
+        url,
+        headers: headers,
+        data: data,
+        cancelToken: cancelToken,
+      );
+    } on HttpClientException catch (error) {
+      throw ClassificationException(
+        '${_reasonFor(error)} (status ${error.statusCode})',
+      );
+    } on TypeError {
+      // O HttpClient espera um objeto JSON na resposta.
+      throw const ClassificationException(_unexpectedFormat);
+    }
+  }
+
+  /// Lê o JSON pedido no system instruction.
+  ClassificationModel _parseJson(String text) {
     if (text.trim().isEmpty) {
       // Sem texto: conteúdo bloqueado ou resposta cortada.
-      throw const ClassificationException(
-        'A IA não conseguiu classificar esta dívida. Revise o texto ou '
-        'classifique manualmente.',
-      );
+      throw const ClassificationException('Resposta vazia.');
     }
-
     try {
       return ClassificationModel.fromJson(
         jsonDecode(_stripCodeFence(text)) as Map<String, dynamic>,
@@ -162,15 +261,15 @@ class ClassificationService {
     }
   }
 
-  static String _messageFor(HttpClientException error) =>
+  static String _reasonFor(HttpClientException error) =>
       switch (error.statusCode) {
         null => error.message,
-        400 => 'A IA recusou o pedido. Revise os dados e tente de novo.',
-        401 || 403 => 'A chave da IA é inválida ou não tem permissão.',
-        404 => 'O modelo da IA não foi encontrado.',
-        429 => 'O limite de uso da IA foi atingido. Tente mais tarde.',
-        >= 500 => 'A IA está indisponível agora. Tente de novo em instantes.',
-        _ => 'Não foi possível falar com a IA. Tente de novo.',
+        400 => 'Pedido recusado.',
+        401 || 403 => 'Chave inválida ou sem permissão.',
+        404 => 'Modelo não encontrado.',
+        429 => 'Limite de uso atingido.',
+        >= 500 => 'Serviço indisponível.',
+        _ => 'Falha na requisição.',
       };
 
   /// Remove um bloco ```json ... ```, caso o modelo o use mesmo assim.
