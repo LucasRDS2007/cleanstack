@@ -50,6 +50,8 @@ class AppTheme {
         englishLike: Typography.englishLike2021.apply(letterSpacingFactor: 0),
       ),
       colorScheme: colorScheme,
+      // Assim a paleta também é interpolada na troca de tema.
+      extensions: [c],
       scaffoldBackgroundColor: c.background,
       dividerColor: c.border,
       filledButtonTheme: FilledButtonThemeData(

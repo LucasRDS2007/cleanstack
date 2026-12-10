@@ -2,6 +2,7 @@ import 'package:cleanstack/features/backlog/models/debt_model.dart';
 import 'package:cleanstack/features/backlog/views/widgets/debt_colors.dart';
 import 'package:cleanstack/features/backlog/views/widgets/debt_details.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
+import 'package:cleanstack/shared/utils.dart';
 import 'package:flutter/material.dart';
 
 /// Card da dívida. Fechado mostra o resumo; ao toque, expande no próprio lugar
@@ -86,6 +87,74 @@ class DebtCard extends StatelessWidget {
   }
 }
 
+/// Status em formato de pílula: contorno em "A fazer", preenchido em
+/// "Em andamento" e na cor de concluída em "Concluída".
+class DebtStatusPill extends StatelessWidget {
+  const DebtStatusPill({super.key, required this.status});
+
+  final DebtStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final (background, foreground) = switch (status) {
+      DebtStatus.todo => (Colors.transparent, colors.textPrimary),
+      DebtStatus.inProgress => (colors.textPrimary, colors.surface),
+      DebtStatus.done => (colors.done, colors.onDone),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: status == DebtStatus.todo ? colors.textPrimary : background,
+        ),
+      ),
+      child: Text(
+        status.label,
+        semanticsLabel: 'Status: ${status.label}',
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _Initials extends StatelessWidget {
+  const _Initials({required this.name});
+
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final name = this.name;
+
+    return Tooltip(
+      message: name ?? 'Sem responsável',
+      child: CircleAvatar(
+        radius: 16,
+        backgroundColor: colors.surfaceVariant,
+        foregroundColor: colors.textPrimary,
+        child: name == null
+            ? const Icon(Icons.person_outline_rounded, size: 16)
+            : Text(
+                Utils.iniciais(name),
+                textScaler: TextScaler.noScaling,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.debt,
@@ -101,6 +170,8 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
+    // Com espaço, status e responsável já aparecem com o card fechado.
+    final isWide = MediaQuery.sizeOf(context).width >= DebtDetails.wideMinWidth;
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -145,7 +216,11 @@ class _Summary extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  ['${debt.system} · ${debt.type}', ?debt.component].join('\n'),
+                  // Largo, o componente fica só nos detalhes.
+                  [
+                    '${debt.system} · ${debt.type}',
+                    if (!isWide) ?debt.component,
+                  ].join('\n'),
                   style: textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -153,7 +228,20 @@ class _Summary extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          if (isWide)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  DebtStatusPill(status: debt.status),
+                  _Initials(name: debt.assignee?.name),
+                ],
+              ),
+            )
+          else
+            const SizedBox(width: 8),
           AnimatedRotation(
             turns: isExpanded ? 0.5 : 0,
             duration: duration,

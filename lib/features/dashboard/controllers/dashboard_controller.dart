@@ -12,6 +12,9 @@ class DashboardController {
 
   static const int _oldestCount = 3;
 
+  /// Itens do "Tratar primeiro".
+  static const int _topCount = 5;
+
   /// Faixas de "Tempo parado". `max` nulo é a última, sem limite.
   static const List<({String label, int min, int? max})> _ageRanges = [
     (label: '0–30 dias', min: 0, max: 30),
@@ -103,6 +106,15 @@ class DashboardController {
                 ? b.count.compareTo(a.count)
                 : a.system.compareTo(b.system),
           ),
+      // Mesma ordem da Lista: score e, no empate, a mais nova.
+      topOpen:
+          ([...open]..sort(
+                (a, b) => b.score != a.score
+                    ? b.score.compareTo(a.score)
+                    : b.createdAt.compareTo(a.createdAt),
+              ))
+              .take(_topCount)
+              .toList(),
     );
   }
 

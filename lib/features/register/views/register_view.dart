@@ -5,16 +5,21 @@ import 'package:cleanstack/features/register/controllers/register_controller.dar
 import 'package:cleanstack/features/register/views/widgets/ai_suggestion_card.dart';
 import 'package:cleanstack/features/register/views/widgets/rating_selector.dart';
 import 'package:cleanstack/features/register/views/widgets/references_field.dart';
+import 'package:cleanstack/features/register/views/widgets/score_card.dart';
 import 'package:cleanstack/features/register/views/widgets/score_footer.dart';
 import 'package:cleanstack/features/register/views/widgets/status_selector.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
 import 'package:cleanstack/shared/widgets/app_dialog.dart';
+import 'package:cleanstack/shared/widgets/app_nav_bar.dart';
 import 'package:cleanstack/shared/widgets/app_select.dart';
 import 'package:cleanstack/shared/widgets/app_text_field.dart';
 import 'package:cleanstack/shared/widgets/app_top_bar.dart';
 import 'package:cleanstack/shared/widgets/form_label.dart';
+import 'package:cleanstack/shared/widgets/page_title.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+typedef _RatingTexts = Map<DebtRating, ({String label, String scale})>;
 
 /// Formulário de dívida, para cadastro e edição. Ao salvar, fecha devolvendo
 /// a [DebtModel] salva.
@@ -25,7 +30,7 @@ class RegisterView extends StatelessWidget {
 
   static const double _maxContentWidth = 720;
 
-  static const Map<DebtRating, ({String label, String scale})> _ratings = {
+  static const _RatingTexts _ratings = {
     DebtRating.impact: (label: 'Impacto', scale: '1 pouco · 5 muito'),
     DebtRating.risk: (label: 'Risco', scale: '1 improvável · 5 iminente'),
     DebtRating.effort: (label: 'Esforço', scale: '1 horas · 5 semanas'),
@@ -34,6 +39,7 @@ class RegisterView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<RegisterController>();
+    final isWide = AppLayout.isWide(context);
 
     return PopScope<Object?>(
       canPop: !controller.isSaving && !controller.hasChanges,
@@ -41,33 +47,50 @@ class RegisterView extends StatelessWidget {
         if (!didPop) _confirmLeave(context, controller);
       },
       child: Scaffold(
-        appBar: AppTopBar(
-          title: controller.isEditing ? 'Editar dívida' : 'Nova dívida',
-        ),
-        bottomNavigationBar: ScoreFooter(
-          score: controller.score,
-          isSaving: controller.isSaving,
-          maxContentWidth: _maxContentWidth,
-          onSave: controller.canSave ? () => _save(context, controller) : null,
-        ),
+        appBar: isWide
+            ? const AppNavBar()
+            : AppTopBar(
+                title: controller.isEditing ? 'Editar dívida' : 'Nova dívida',
+              ),
+        bottomNavigationBar: isWide
+            ? null
+            : ScoreFooter(
+                score: controller.score,
+                isSaving: controller.isSaving,
+                maxContentWidth: _maxContentWidth,
+                onSave: controller.canSave
+                    ? () => _save(context, controller)
+                    : null,
+              ),
         body: SafeArea(
           top: false,
           bottom: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final gutter = max(
-                16.0,
-                (constraints.maxWidth - _maxContentWidth) / 2,
-              );
+              final gutter = isWide
+                  ? max(
+                      32.0,
+                      (constraints.maxWidth - AppLayout.wideMaxContentWidth) /
+                          2,
+                    )
+                  : max(16.0, (constraints.maxWidth - _maxContentWidth) / 2);
 
               return SingleChildScrollView(
                 controller: controller.scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 28),
+                padding: isWide
+                    ? EdgeInsets.fromLTRB(gutter, 20, gutter, 40)
+                    : EdgeInsets.fromLTRB(gutter, 16, gutter, 28),
                 child: AbsorbPointer(
                   absorbing: controller.isSaving,
-                  child: _Form(controller: controller, ratings: _ratings),
+                  child: isWide
+                      ? _WideForm(
+                          controller: controller,
+                          ratings: _ratings,
+                          onSave: () => _save(context, controller),
+                        )
+                      : _Form(controller: controller, ratings: _ratings),
                 ),
               );
             },
@@ -132,15 +155,225 @@ class RegisterView extends StatelessWidget {
   }
 }
 
+/// Celular: uma coluna, com a classificação depois das informações.
 class _Form extends StatelessWidget {
   const _Form({required this.controller, required this.ratings});
 
   final RegisterController controller;
-  final Map<DebtRating, ({String label, String scale})> ratings;
+  final _RatingTexts ratings;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoFields(controller: controller),
+        const SizedBox(height: 24),
+        Divider(height: 1, thickness: 1, color: colors.border),
+        const SizedBox(height: 20),
+        Semantics(
+          header: true,
+          child: Text(
+            'Classificação',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _ClassificationFields(controller: controller, ratings: ratings),
+      ],
+    );
+  }
+}
+
+/// Telas largas: informações à esquerda; classificação, prioridade e botões
+/// à direita, como no mockup.
+class _WideForm extends StatelessWidget {
+  const _WideForm({
+    required this.controller,
+    required this.ratings,
+    required this.onSave,
+  });
+
+  final RegisterController controller;
+  final _RatingTexts ratings;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextButton.icon(
+          // maybePop respeita o aviso de descartar alterações.
+          onPressed: () => Navigator.maybePop(context),
+          style: TextButton.styleFrom(
+            foregroundColor: colors.textSecondary,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            minimumSize: const Size(0, 36),
+            textStyle: textTheme.bodyMedium?.copyWith(
+              decoration: TextDecoration.underline,
+            ),
+          ),
+          icon: const Icon(Icons.arrow_back_rounded, size: 16),
+          label: const Text('Voltar para a lista'),
+        ),
+        const SizedBox(height: 12),
+        PageTitle(
+          title: controller.isEditing
+              ? 'Editar dívida técnica'
+              : 'Nova dívida técnica',
+          subtitle:
+              'Registre a pendência e classifique. A prioridade é calculada '
+              'na hora.',
+        ),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: _Panel(
+                title: '1. Informações',
+                child: _InfoFields(controller: controller),
+              ),
+            ),
+            const SizedBox(width: 20),
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Panel(
+                    title: '2. Classificação',
+                    child: _ClassificationFields(
+                      controller: controller,
+                      ratings: ratings,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ScoreCard(score: controller.score),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 10,
+                    children: [
+                      OutlinedButton(
+                        onPressed: controller.isSaving
+                            ? null
+                            : () => Navigator.maybePop(context),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: colors.border),
+                          minimumSize: const Size(110, 48),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                      FilledButton(
+                        onPressed: controller.canSave && !controller.isSaving
+                            ? onSave
+                            : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(150, 48),
+                        ),
+                        child: controller.isSaving
+                            ? SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: colors.textSecondary,
+                                  semanticsLabel: 'Salvando',
+                                ),
+                              )
+                            : Text(
+                                controller.isEditing
+                                    ? 'Salvar alterações'
+                                    : 'Salvar dívida',
+                              ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Card de uma etapa do formulário largo.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Título, descrição, seleções, status e links.
+class _InfoFields extends StatelessWidget {
+  const _InfoFields({required this.controller});
+
+  final RegisterController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final foundIn = AppSelect<String>(
+      label: 'Onde foi achada',
+      value: controller.foundIn,
+      items: controller.foundInOptions,
+      itemLabel: (origin) => origin,
+      emptyLabel: 'Não informado',
+      onChanged: controller.selectFoundIn,
+    );
+    final status = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const FormLabel('Status'),
+        StatusSelector(
+          value: controller.status,
+          onChanged: controller.selectStatus,
+        ),
+      ],
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,20 +432,10 @@ class _Form extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        const FormLabel('Status'),
-        StatusSelector(
-          value: controller.status,
-          onChanged: controller.selectStatus,
-        ),
+        // Os três botões de status precisam da linha inteira para o texto.
+        status,
         const SizedBox(height: 16),
-        AppSelect<String>(
-          label: 'Onde foi achada',
-          value: controller.foundIn,
-          items: controller.foundInOptions,
-          itemLabel: (origin) => origin,
-          emptyLabel: 'Não informado',
-          onChanged: controller.selectFoundIn,
-        ),
+        foundIn,
         const SizedBox(height: 16),
         ReferencesField(
           inputs: controller.references,
@@ -220,20 +443,26 @@ class _Form extends StatelessWidget {
           onAdd: controller.addReference,
           onRemove: controller.removeReference,
         ),
-        const SizedBox(height: 24),
-        Divider(height: 1, thickness: 1, color: colors.border),
-        const SizedBox(height: 20),
-        Semantics(
-          header: true,
-          child: Text(
-            'Classificação',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+/// Card da IA e as três notas.
+class _ClassificationFields extends StatelessWidget {
+  const _ClassificationFields({
+    required this.controller,
+    required this.ratings,
+  });
+
+  final RegisterController controller;
+  final _RatingTexts ratings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         AiSuggestionCard(
           state: controller.aiState,
           reason: controller.aiReason,

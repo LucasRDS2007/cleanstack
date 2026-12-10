@@ -54,14 +54,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: false,
       centerTitle: false,
       titleSpacing: 12,
-      title: const _Brand(),
+      title: const AppBrand(),
       actions: const [_Menu(), SizedBox(width: 4)],
     );
   }
 }
 
-class _Brand extends StatelessWidget {
-  const _Brand();
+/// Logo do Cleanstack: a figura e o nome.
+class AppBrand extends StatelessWidget {
+  const AppBrand({super.key});
 
   @override
   Widget build(BuildContext context) {

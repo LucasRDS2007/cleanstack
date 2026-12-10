@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 /// Paleta de cores do Cleanstack, com variação light/dark.
 ///
+/// É uma [ThemeExtension] registrada no `ThemeData`: na troca de tema, ela
+/// é interpolada junto com as cores do Material, e a transição sai suave.
+///
 /// Uso dentro dos widgets:
 /// ```dart
 /// final colors = AppColors.of(context);
 /// Container(color: colors.surface);
 /// ```
-@immutable
-class AppColors {
+class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.primary,
     required this.onPrimary,
@@ -90,9 +92,52 @@ class AppColors {
   final Color done;
   final Color onDone;
 
-  /// Retorna a paleta certa conforme o tema ativo (light ou dark).
+  /// Paleta do tema ativo. Durante a troca de tema, é a mistura das duas.
   static AppColors of(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark ? dark : light;
+    final theme = Theme.of(context);
+    return theme.extension<AppColors>() ??
+        (theme.brightness == Brightness.dark ? dark : light);
+  }
+
+  /// A paleta é fixa por tema; não há o que trocar campo a campo.
+  @override
+  AppColors copyWith() => this;
+
+  @override
+  AppColors lerp(covariant AppColors? other, double t) {
+    if (other == null) return this;
+    Color mix(Color Function(AppColors palette) color) =>
+        Color.lerp(color(this), color(other), t)!;
+
+    return AppColors(
+      primary: mix((p) => p.primary),
+      onPrimary: mix((p) => p.onPrimary),
+      secondary: mix((p) => p.secondary),
+      onSecondary: mix((p) => p.onSecondary),
+      background: mix((p) => p.background),
+      surface: mix((p) => p.surface),
+      surfaceVariant: mix((p) => p.surfaceVariant),
+      appBar: mix((p) => p.appBar),
+      onAppBar: mix((p) => p.onAppBar),
+      textPrimary: mix((p) => p.textPrimary),
+      textSecondary: mix((p) => p.textSecondary),
+      border: mix((p) => p.border),
+      success: mix((p) => p.success),
+      warning: mix((p) => p.warning),
+      error: mix((p) => p.error),
+      priorityCritical: mix((p) => p.priorityCritical),
+      onPriorityCritical: mix((p) => p.onPriorityCritical),
+      priorityHigh: mix((p) => p.priorityHigh),
+      onPriorityHigh: mix((p) => p.onPriorityHigh),
+      priorityMedium: mix((p) => p.priorityMedium),
+      onPriorityMedium: mix((p) => p.onPriorityMedium),
+      priorityLow: mix((p) => p.priorityLow),
+      onPriorityLow: mix((p) => p.onPriorityLow),
+      priorityMinimal: mix((p) => p.priorityMinimal),
+      onPriorityMinimal: mix((p) => p.onPriorityMinimal),
+      done: mix((p) => p.done),
+      onDone: mix((p) => p.onDone),
+    );
   }
 
   /// Cor de fundo do nível a partir da pontuação (0–100).
