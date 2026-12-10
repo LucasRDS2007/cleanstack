@@ -24,10 +24,12 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final background = highlighted ? colors.textPrimary : colors.surface;
-    final foreground = highlighted ? colors.surface : colors.textPrimary;
+    // O destaque usa as cores da barra superior: preto nos dois temas, como
+    // no mockup.
+    final background = highlighted ? colors.appBar : colors.surface;
+    final foreground = highlighted ? colors.onAppBar : colors.textPrimary;
     final muted = highlighted
-        ? colors.surface.withValues(alpha: 0.75)
+        ? colors.onAppBar.withValues(alpha: 0.75)
         : colors.textSecondary;
     final accent = this.accent;
 
@@ -43,7 +45,7 @@ class StatCard extends StatelessWidget {
             color: background,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: highlighted ? colors.textPrimary : colors.border,
+              color: highlighted ? colors.appBar : colors.border,
             ),
           ),
           child: Column(

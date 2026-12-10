@@ -69,16 +69,49 @@ class BacklogController extends ChangeNotifier {
   Map<DebtFilterField, List<String>> get filterOptions {
     final groups = <DebtFilterField, List<String>>{};
     for (final field in DebtFilterField.values) {
-      final values = field == DebtFilterField.status
-          ? [for (final status in DebtStatus.values) status.label]
-          : ({for (final debt in _debts) ?field.valueOf(debt)}.toList()
-              ..sort());
-      final options = values
-          .where((value) => Utils.slug(value).contains(_optionQuery))
-          .toList();
+      final options = optionsOf(
+        field,
+      ).where((value) => Utils.slug(value).contains(_optionQuery)).toList();
       if (options.isNotEmpty) groups[field] = options;
     }
     return groups;
+  }
+
+  /// Valores de [field] nas dívidas carregadas, em ordem alfabética. O status
+  /// sempre tem as três opções.
+  List<String> optionsOf(DebtFilterField field) =>
+      field == DebtFilterField.status
+      ? [for (final status in DebtStatus.values) status.label]
+      : ({for (final debt in _debts) ?field.valueOf(debt)}.toList()..sort());
+
+  /// Opção marcada em [field] para os selects da barra lateral da web. Nulo
+  /// ("Todos") quando não há nenhuma ou quando o dialog marcou mais de uma.
+  String? selectedOf(DebtFilterField field) {
+    final values = [
+      for (final (option, value) in _filter)
+        if (option == field) value,
+      if (field == DebtFilterField.status && _showsDone) DebtStatus.done.label,
+    ];
+    return values.length == 1 ? values.single : null;
+  }
+
+  /// Marca só [value] em [field]; `null` volta para "Todos". Em Status,
+  /// "Concluída" é o chip Concluídas, como no dialog.
+  void selectFilter(DebtFilterField field, String? value) {
+    _filter = {
+      for (final option in _filter)
+        if (option.$1 != field) option,
+    };
+    var selected = value;
+    if (field == DebtFilterField.status) {
+      _selectedGroups.remove(DebtGroup.done);
+      if (selected == DebtStatus.done.label) {
+        _selectedGroups.add(DebtGroup.done);
+        selected = null;
+      }
+    }
+    if (selected != null) _filter.add((field, selected));
+    notifyListeners();
   }
 
   bool isInDraft(DebtFilterField field, String value) =>

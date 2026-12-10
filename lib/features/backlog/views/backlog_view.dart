@@ -6,13 +6,16 @@ import 'package:cleanstack/features/backlog/views/widgets/backlog_header.dart';
 import 'package:cleanstack/features/backlog/views/widgets/backlog_skeleton.dart';
 import 'package:cleanstack/features/backlog/views/widgets/debt_card.dart';
 import 'package:cleanstack/features/backlog/views/widgets/filter_form.dart';
+import 'package:cleanstack/features/backlog/views/widgets/filter_sidebar.dart';
 import 'package:cleanstack/features/backlog/views/widgets/priority_chips.dart';
 import 'package:cleanstack/features/backlog/views/widgets/priority_group_header.dart';
 import 'package:cleanstack/features/backlog/views/widgets/status_picker.dart';
 import 'package:cleanstack/features/register/views/register_view.dart';
 import 'package:cleanstack/shared/theme/app_colors.dart';
 import 'package:cleanstack/shared/widgets/app_dialog.dart';
+import 'package:cleanstack/shared/widgets/app_nav_bar.dart';
 import 'package:cleanstack/shared/widgets/empty_state.dart';
+import 'package:cleanstack/shared/widgets/page_title.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,11 +24,14 @@ class BacklogView extends StatelessWidget {
   const BacklogView({super.key});
 
   static const double _maxContentWidth = 720;
+  static const double _sidebarWidth = 280;
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BacklogController>();
     final colors = AppColors.of(context);
+
+    if (AppLayout.isWide(context)) return _buildWide(context, controller);
 
     return SafeArea(
       top: false,
@@ -74,12 +80,94 @@ class BacklogView extends StatelessWidget {
                     ),
                   ),
                 ),
-                ..._buildContent(context, controller, gutter),
+                ..._buildContent(
+                  context,
+                  controller,
+                  EdgeInsets.symmetric(horizontal: gutter),
+                ),
               ],
             ),
           );
         },
       ),
+    );
+  }
+
+  /// Web e telas largas: filtros fixos à esquerda, com rolagem própria, e a
+  /// lista à direita. O botão Atualizar faz o papel do puxar para atualizar.
+  Widget _buildWide(BuildContext context, BacklogController controller) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final visible = controller.groups.values.fold(
+      0,
+      (sum, debts) => sum + debts.length,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gutter = max(
+          32.0,
+          (constraints.maxWidth - AppLayout.wideMaxContentWidth) / 2,
+        );
+        final side = EdgeInsets.only(left: 28, right: gutter);
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: gutter + _sidebarWidth,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(gutter, 28, 0, 28),
+                child: FilterSidebar(controller: controller),
+              ),
+            ),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: side + const EdgeInsets.only(top: 28, bottom: 12),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: PageTitle(
+                              title: 'Dívidas técnicas',
+                              subtitle: controller.hasDebts
+                                  ? '$visible ${visible == 1 ? 'item' : 'itens'}'
+                                        ', ordenados pela pontuação de '
+                                        'prioridade. Clique em um card para '
+                                        'ver os detalhes.'
+                                  : 'Ordenadas pela pontuação de prioridade.',
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            onPressed: controller.isLoading
+                                ? null
+                                : controller.load,
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: colors.border),
+                              minimumSize: const Size(0, 40),
+                              textStyle: textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Atualizar'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ..._buildContent(context, controller, side),
+                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -162,15 +250,16 @@ class BacklogView extends StatelessWidget {
       );
   }
 
+  /// Estados e grupos da lista. [side] é o recuo das laterais.
   List<Widget> _buildContent(
     BuildContext context,
     BacklogController controller,
-    double gutter,
+    EdgeInsets side,
   ) {
     if (controller.isLoading) {
       return [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 16),
+          padding: side + const EdgeInsets.only(top: 8, bottom: 16),
           sliver: const SliverToBoxAdapter(child: BacklogSkeleton()),
         ),
       ];
@@ -241,14 +330,14 @@ class BacklogView extends StatelessWidget {
       for (final MapEntry(key: group, value: debts) in groups.entries) ...[
         SliverPadding(
           key: ValueKey('header-${group.name}'),
-          padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 8),
+          padding: side + const EdgeInsets.symmetric(vertical: 8),
           sliver: SliverToBoxAdapter(
             child: PriorityGroupHeader(group: group, count: debts.length),
           ),
         ),
         SliverPadding(
           key: ValueKey('list-${group.name}'),
-          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
+          padding: side + const EdgeInsets.only(bottom: 8),
           sliver: SliverList.separated(
             itemCount: debts.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),

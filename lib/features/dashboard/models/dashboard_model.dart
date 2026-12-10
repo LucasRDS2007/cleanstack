@@ -29,7 +29,11 @@ class DashboardModel {
     required this.oldest,
     required this.months,
     required this.bySystem,
+    required this.topOpen,
   });
+
+  /// As abertas de maior score, para o "Tratar primeiro".
+  final List<DebtModel> topOpen;
 
   /// Dívidas carregadas, incluindo as concluídas.
   final int total;

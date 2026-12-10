@@ -5,7 +5,6 @@ import 'package:cleanstack/shared/theme/theme_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Initializer.instance.init();
@@ -30,6 +29,10 @@ class MainApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: context.watch<ThemeController>().mode,
+          // Um pouco mais longa que o padrão (200ms), com entrada e saída
+          // suaves, para a troca de tema não parecer um piscar.
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationCurve: Curves.easeInOut,
           routes: AppRoutes.routes,
           initialRoute: Initializer.instance.initialRoute,
           onGenerateInitialRoutes: (initialRouteName) {
