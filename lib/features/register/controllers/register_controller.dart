@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cleanstack/features/backlog/models/debt_model.dart';
+import 'package:cleanstack/features/backlog/models/debt_service.dart';
 import 'package:cleanstack/features/register/models/classification_service.dart';
 import 'package:cleanstack/features/register/models/debt_options.dart';
 import 'package:dio/dio.dart';
@@ -28,8 +29,10 @@ class RegisterController extends ChangeNotifier {
   RegisterController({
     this.initial,
     ClassificationService? classificationService,
+    DebtService? debtService,
   }) : _classificationService =
-           classificationService ?? ClassificationService() {
+           classificationService ?? ClassificationService(),
+       _debtService = debtService ?? DebtService.current {
     final debt = initial;
     if (debt != null) {
       titleController.text = debt.title;
@@ -52,8 +55,7 @@ class RegisterController extends ChangeNotifier {
     _initialBody = jsonEncode(_body);
   }
 
-  /// Esperas simuladas, para ver os estados de carregamento.
-  static const Duration _saveDelay = Duration(milliseconds: 900);
+  final DebtService _debtService;
 
   /// Dívida em edição, ou `null` no cadastro.
   final DebtModel? initial;
@@ -270,9 +272,10 @@ class RegisterController extends ChangeNotifier {
     try {
       final debt = initial;
       saved = debt == null
-          ? await _postDebt(_body)
-          : await _putDebt(debt, _body);
-    } catch (_) {
+          ? await _debtService.create(_body)
+          : await _debtService.update(debt, _body);
+    } catch (error) {
+      debugPrint('Falha ao salvar a dívida: $error');
       _errorMessage = 'Não foi possível salvar a dívida. Tente novamente.';
     }
 
@@ -345,34 +348,6 @@ class RegisterController extends ChangeNotifier {
       current == null || options.contains(current)
       ? options
       : [...options, current];
-
-  // Simula o POST /debts. Trocar pela chamada ao HttpClient na integração.
-  Future<DebtModel> _postDebt(Map<String, dynamic> body) async {
-    await Future<void>.delayed(_saveDelay);
-    final now = DateTime.now().toUtc();
-    return DebtModel.fromJson({
-      ...body,
-      'id': 'd_${now.microsecondsSinceEpoch}',
-      'createdAt': now.toIso8601String(),
-      'updatedAt': now.toIso8601String(),
-      if (body['status'] == DebtStatus.done.label)
-        'resolvedAt': now.toIso8601String(),
-    });
-  }
-
-  // Simula o PUT /debts/{id}.
-  Future<DebtModel> _putDebt(DebtModel debt, Map<String, dynamic> body) async {
-    await Future<void>.delayed(_saveDelay);
-    final now = DateTime.now().toUtc();
-    final status = DebtStatus.fromLabel(body['status'] as String);
-    return DebtModel.fromJson({
-      ...body,
-      'id': debt.id,
-      'createdAt': debt.createdAt.toIso8601String(),
-      'updatedAt': now.toIso8601String(),
-      'resolvedAt': debt.resolvedAtAfter(status, now)?.toIso8601String(),
-    });
-  }
 
   @override
   void dispose() {

@@ -1,5 +1,5 @@
-import 'package:cleanstack/features/backlog/models/debt_mock.dart';
 import 'package:cleanstack/features/backlog/models/debt_model.dart';
+import 'package:cleanstack/features/backlog/models/debt_service.dart';
 import 'package:cleanstack/shared/utils.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,8 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// Estado e regras da lista de dívidas: carregamento, busca, filtros, mudança
 /// de status, agrupamento por faixa e cards expandidos.
 class BacklogController extends ChangeNotifier {
-  /// Espera simulada, longa de propósito para testar o skeleton.
-  static const Duration _mockDelay = Duration(seconds: 3);
+  BacklogController({DebtService? debtService})
+    : _debtService = debtService ?? DebtService.current;
+
+  final DebtService _debtService;
 
   final TextEditingController searchController = TextEditingController();
 
@@ -121,8 +123,9 @@ class BacklogController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _debts = await _fetchDebts();
-    } catch (_) {
+      _debts = _sorted(await _debtService.list());
+    } catch (error) {
+      debugPrint('Falha ao carregar as dívidas: $error');
       _errorMessage = 'Não foi possível carregar as dívidas.';
     }
 
@@ -191,11 +194,12 @@ class BacklogController extends ChangeNotifier {
   Future<String?> changeStatus(DebtModel debt, DebtStatus status) async {
     if (status == debt.status) return null;
     try {
-      final updated = await _patchStatus(debt, status);
+      final updated = await _debtService.updateStatus(debt, status);
       _debts = [
         for (final item in _debts) item.id == updated.id ? updated : item,
       ];
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Falha ao mudar o status de ${debt.id}: $error');
       return 'Não foi possível mudar o status. Tente novamente.';
     }
     if (!_isDisposed) notifyListeners();
@@ -252,23 +256,15 @@ class BacklogController extends ChangeNotifier {
   Iterable<DebtModel> get _results =>
       _debts.where((debt) => _matchesQuery(debt) && _matchesFilter(debt));
 
-  // Simula o GET /debts. Trocar pela chamada ao HttpClient na integração.
-  Future<List<DebtModel>> _fetchDebts() async {
-    await Future<void>.delayed(_mockDelay);
-    // Ao atualizar, mantém as mudanças de status feitas em memória.
-    return hasDebts ? _debts : debtMock.map(DebtModel.fromJson).toList();
-  }
-
-  // Simula o PATCH /debts/{id}/status.
-  Future<DebtModel> _patchStatus(DebtModel debt, DebtStatus status) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    final now = DateTime.now().toUtc();
-    return debt.copyWith(
-      status: status,
-      updatedAt: now,
-      resolvedAt: () => debt.resolvedAtAfter(status, now),
+  /// Ordem do contrato: score decrescente e, no empate, a mais nova primeiro.
+  /// Refeita aqui para não depender de o backend já mandar ordenado.
+  static List<DebtModel> _sorted(List<DebtModel> debts) => [...debts]
+    ..sort(
+      (a, b) => switch (b.score.compareTo(a.score)) {
+        0 => b.createdAt.compareTo(a.createdAt),
+        final order => order,
+      },
     );
-  }
 
   @override
   void dispose() {

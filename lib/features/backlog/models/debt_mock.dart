@@ -1,6 +1,6 @@
 /// Resposta simulada de `GET /debts`, já ordenada por score decrescente.
 /// As datas são relativas a hoje, para o Painel sempre ter os últimos meses
-/// preenchidos. Apagar quando a API estiver integrada.
+/// preenchidos. Usado pelo `MockDebtService`, a reserva da API.
 List<Map<String, dynamic>> get debtMock => [
   {
     'id': 'd_01',

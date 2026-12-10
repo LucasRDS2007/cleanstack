@@ -83,8 +83,10 @@ typedef DebtFilterOption = (DebtFilterField field, String value);
 class DebtAssignee {
   const DebtAssignee({required this.name, required this.role});
 
-  factory DebtAssignee.fromJson(Map<String, dynamic> json) =>
-      DebtAssignee(name: json['name'] as String, role: json['role'] as String);
+  factory DebtAssignee.fromJson(Map<String, dynamic> json) => DebtAssignee(
+    name: json['name'] as String,
+    role: json['role'] as String? ?? '',
+  );
 
   final String name;
   final String role;
@@ -120,13 +122,15 @@ class DebtModel {
     system: json['system'] as String,
     component: json['component'] as String?,
     type: json['type'] as String,
+    // O backend pode mandar o objeto com o nome vazio no lugar de null.
     assignee: switch (json['assignee']) {
-      final Map<String, dynamic> assignee => DebtAssignee.fromJson(assignee),
+      {'name': final String name} when name.trim().isNotEmpty =>
+        DebtAssignee.fromJson(json['assignee'] as Map<String, dynamic>),
       _ => null,
     },
     status: DebtStatus.fromLabel(json['status'] as String),
     foundIn: json['foundIn'] as String?,
-    references: (json['references'] as List).cast<String>(),
+    references: [...?(json['references'] as List?)?.cast<String>()],
     impact: json['impact'] as int,
     risk: json['risk'] as int,
     effort: json['effort'] as int,
@@ -164,6 +168,7 @@ class DebtModel {
 
   /// Quando a dívida foi concluída. Definido pelo backend: preenchido ao
   /// entrar em Concluída e `null` fora dela. Não vai no body do POST e do PUT.
+  /// A API atual ainda não manda; sem ele, o Painel usa o `updatedAt`.
   final DateTime? resolvedAt;
 
   DebtModel copyWith({

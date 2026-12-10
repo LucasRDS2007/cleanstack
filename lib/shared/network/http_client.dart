@@ -1,14 +1,13 @@
 import 'package:cleanstack/shared/network/http_client_exception.dart';
 import 'package:dio/dio.dart';
 
-
 class HttpClient {
   HttpClient({Dio? dio})
     : _dio =
           dio ??
           Dio(
             BaseOptions(
-              baseUrl: '',
+              baseUrl: baseUrl,
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 15),
               sendTimeout: const Duration(seconds: 15),
@@ -16,7 +15,26 @@ class HttpClient {
             ),
           );
 
+  /// API do Cleanstack. Caminhos relativos (`/debts`) partem daqui; URLs
+  /// completas, como as da IA, ignoram este valor.
+  static const String baseUrl = 'https://d2drp4qlne7zkj.cloudfront.net/api/v1';
+
   final Dio _dio;
+
+  /// GET de uma rota que responde com uma lista, como `GET /debts`.
+  Future<List<dynamic>> getList(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) {
+    return _request(
+      () => _dio.get<Object?>(
+        path,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+      ),
+    );
+  }
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -144,12 +162,18 @@ class HttpClient {
     );
   }
 
-  Future<Map<String, dynamic>> _request(
-    Future<Response<Object?>> Function() call,
-  ) async {
+  /// Faz a chamada e devolve o corpo no formato [T] esperado. Um corpo em
+  /// outro formato vira [HttpClientException], como os erros de rede.
+  Future<T> _request<T>(Future<Response<Object?>> Function() call) async {
     try {
       final response = await call();
-      return response.data as Map<String, dynamic>;
+      final data = response.data;
+      if (data is T) return data;
+      throw HttpClientException(
+        message: 'Resposta inesperada do servidor.',
+        statusCode: response.statusCode,
+        responseData: data,
+      );
     } on DioException catch (error) {
       throw HttpClientException(
         message: _messageFor(error),
