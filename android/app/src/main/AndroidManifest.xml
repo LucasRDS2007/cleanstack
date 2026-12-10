@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Chamada à IA (Gemini). Sem isso, só debug/profile têm internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Cleanstack"
         android:name="${applicationName}"
