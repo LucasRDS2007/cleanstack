@@ -5,8 +5,7 @@
       "name": "cleanstack",
       "request": "launch",
       "type": "dart",
-      "program": "lib/main.dart",
-      "args": ["--dart-define-from-file=.env"]
+      "program": "lib/main.dart"
     }
   ]
 }

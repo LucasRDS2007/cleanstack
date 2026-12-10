@@ -1,4 +1,5 @@
 import 'package:cleanstack/app_routes.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
@@ -34,12 +35,16 @@ class Initializer {
     Intl.defaultLocale = 'pt_BR';
     await initializeDateFormatting('pt_BR');
 
-    // 1) Serviços/plugins que exigem await antes da UI subir. Ex.:
+    // 1) Variáveis do .env (chave da IA). Sem o arquivo, o app abre
+    // normalmente e só a sugestão da IA falha.
+    await dotenv.load(isOptional: true);
+
+    // 2) Serviços/plugins que exigem await antes da UI subir. Ex.:
     // await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     // await RemoteConfigService.instance.init();
     // await LocalStorage.instance.load();
 
-    // 2) Decide por onde o app começa.
+    // 3) Decide por onde o app começa.
     await _resolveInitialRoute();
   }
 

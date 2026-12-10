@@ -11,6 +11,7 @@ dependencies:
   fl_chart: ^1.3.2
   flutter:
     sdk: flutter
+  flutter_dotenv: ^6.0.2
   intl: ^0.20.3
   provider: ^6.1.5
   skeletonizer: ^3.0.0
@@ -21,6 +22,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -28,6 +31,8 @@ flutter:
   assets:
     - assets/images/figure.png
     - assets/images/typography.png
+    # Segredos locais, fora do git. Se não existir, copie o .env.example.
+    - .env
 
   fonts:
     - family: Inter
@@ -41,3 +46,30 @@ flutter:
           weight: 700
         - asset: assets/fonts/inter/Inter_18pt-ExtraBold.ttf
           weight: 800
+
+# Ícone do app. Gerar com: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/icon/icon.png
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#0A0A0A"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  web:
+    generate: true
+    image_path: assets/icon/icon.png
+    background_color: "#0A0A0A"
+    theme_color: "#0A0A0A"
+
+# Splash nativa. Gerar com: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#0A0A0A"
+  image: assets/icon/splash.png
+  android_12:
+    color: "#0A0A0A"
+    image: assets/icon/splash_android12.png
+    icon_background_color: "#0A0A0A"
+  android: true
+  ios: true
+  web: true
+  fullscreen: false

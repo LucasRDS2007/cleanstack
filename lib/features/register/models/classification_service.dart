@@ -4,6 +4,7 @@ import 'package:cleanstack/features/register/models/classification_model.dart';
 import 'package:cleanstack/shared/network/http_client.dart';
 import 'package:cleanstack/shared/network/http_client_exception.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Erro da classificação. [reason] é o motivo técnico, só para log: a tela
 /// mostra sempre a mesma mensagem.
@@ -22,10 +23,9 @@ class ClassificationService {
   ClassificationService({HttpClient? httpClient})
     : _httpClient = httpClient ?? HttpClient();
 
-  /// Vem do .env, fora do git. Rode com `--dart-define-from-file=.env`.
-  /// Mesmo assim, a chave vai embutida no app: na produção, o ideal é o
-  /// backend chamar o Gemini.
-  static const String _apiKey = String.fromEnvironment('GEMINI_API_KEY');
+  /// Vem do .env, carregado no `Initializer`. O arquivo fica fora do git, mas
+  /// vai junto no app: na produção, o ideal é o backend chamar o Gemini.
+  static String get _apiKey => dotenv.maybeGet('GEMINI_API_KEY') ?? '';
   static const String _model = 'gemini-3.1-flash-lite';
   static const String _url =
       'https://generativelanguage.googleapis.com/v1beta/models/'
@@ -70,8 +70,7 @@ class ClassificationService {
   }) async {
     if (_apiKey.isEmpty) {
       throw const ClassificationException(
-        'A chave da IA não está configurada. Rode o app com '
-        '--dart-define-from-file=.env.',
+        'GEMINI_API_KEY não encontrada no .env.',
       );
     }
     final titulo = _textOrNull(title);
